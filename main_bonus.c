@@ -12,88 +12,48 @@
 
 #include "get_next_line_bonus.h"
 
-int main(int ac, char **av)
+static int	show_next(int *fd, int input)
 {
-  char *line;
-  int fd1;
-  int fd2;
-  int fd3;
+	char	*line;
+	int		status;
 
-  fd1 = open(av[1], O_RDONLY);
-  fd2 = open(av[1], O_RDONLY);
-  fd3 = open(av[1], O_RDONLY);
-  //fd2 = open(av[1], O_RDONLY);
-  get_next_line(fd1, &line);
-  printf("fd1: %s\n", line);
-  free(line);
-  get_next_line(fd2, &line);
-  printf("fd2: %s\n", line);
-  free(line);
-  get_next_line(fd3, &line);
-  printf("fd3: %s\n", line);
-  free(line);
+	if (*fd == -1)
+		return (0);
+	status = get_next_line(*fd, &line);
+	if (status < 0)
+		fprintf(stderr, "Cannot read input %d\n", input);
+	else
+		printf("%d|%d|%s\n", input, status, line);
+	free(line);
+	if (status <= 0)
+	{
+		close(*fd);
+		*fd = -1;
+	}
+	return (status);
+}
 
-  get_next_line(fd1, &line);
-  printf("fd1: %s\n", line);
-  free(line);
-  get_next_line(fd2, &line);
-  printf("fd2: %s\n", line);
-  free(line);
-  get_next_line(fd3, &line);
-  printf("fd3: %s\n", line);
-  free(line);
+int	main(int argc, char **argv)
+{
+	int	first;
+	int	second;
+	int	failed;
 
-  get_next_line(fd1, &line);
-  printf("fd1: %s\n", line);
-  free(line);
-  get_next_line(fd2, &line);
-  printf("fd2: %s\n", line);
-  free(line);
-  get_next_line(fd3, &line);
-  printf("fd3: %s\n", line);
-  free(line);
-  get_next_line(fd1, &line);
-  printf("fd1: %s\n", line);
-  free(line);
-  get_next_line(fd2, &line);
-  printf("fd2: %s\n", line);
-  free(line);
-
-  get_next_line(fd2, &line);
-  printf("fd2: %s\n", line);
-  free(line);
-  get_next_line(fd2, &line);
-  printf("fd2: %s\n", line);
-  free(line);
-  get_next_line(fd2, &line);
-  printf("fd2: %s\n", line);
-  free(line);
-  get_next_line(fd2, &line);
-  printf("fd2: %s\n", line);
-  free(line);
-  get_next_line(fd2, &line);
-  printf("fd2: %s\n", line);
-  free(line);
-  get_next_line(fd2, &line);
-  printf("fd2: %s\n", line);
-  free(line);
-  get_next_line(fd2, &line);
-  printf("fd2: %s\n", line);
-  free(line);
-  get_next_line(fd2, &line);
-  printf("fd2: %s\n", line);
-  free(line);
-  get_next_line(fd2, &line);
-  printf("fd2: %s\n", line);
-  free(line);
-  get_next_line(fd2, &line);
-  printf("fd2: %s\n", line);
-  free(line);
-  get_next_line(fd2, &line);
-  printf("fd2: %s\n", line);
-  free(line);
-  get_next_line(fd2, &line);
-  printf("fd2: %s\n", line);
-  free(line);
-  return (0);
+	if (argc != 3)
+	{
+		fprintf(stderr, "Usage: %s file1 file2\n", argv[0]);
+		return (1);
+	}
+	first = open(argv[1], O_RDONLY);
+	second = open(argv[2], O_RDONLY);
+	failed = (first == -1 || second == -1);
+	if (failed)
+		fprintf(stderr, "Could not open both inputs\n");
+	while (!failed && (first != -1 || second != -1))
+		failed = (show_next(&first, 1) < 0 || show_next(&second, 2) < 0);
+	if (first != -1)
+		close(first);
+	if (second != -1)
+		close(second);
+	return (failed);
 }

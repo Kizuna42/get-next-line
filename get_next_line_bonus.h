@@ -26,12 +26,15 @@
 # define READ_EOF 0
 # define READ_ERROR -1
 
+typedef struct s_gnl_buffer
+{
+	char	*data;
+	size_t	start;
+	size_t	end;
+	size_t	capacity;
+}	t_gnl_buffer;
+
 int			get_next_line(const int fd, char **line);
-char		*ft_substr(char const *s, unsigned int start, size_t len);
-char		*ft_strchr(const char *s, int c);
-char		*ft_strjoin(char const *s1, char const *s2);
-char		*ft_strdup(char *src);
-size_t		ft_strlen(const char *s);
-int			ft_malloc_p(void **p, size_t len);
+int			gnl_reserve(t_gnl_buffer *buf, size_t chunk);
 
 #endif
