@@ -12,91 +12,81 @@
 
 #include "get_next_line_bonus.h"
 
-int	ft_malloc_p(void **p, size_t len)
+static void	compact(t_gnl_buffer *buf, size_t len)
 {
-	*p = malloc(len);
-	if (*p == NULL)
-		return (0);
-	return (1);
-}
+	size_t	i;
 
-static int	free_all(char **save, char **line)
-{
-	free(*save);
-	*save = NULL;
-	free(*line);
-	*line = NULL;
-	return (READ_ERROR);
-}
-
-static int	read_to_save(int fd, char **save, char *buf)
-{
-	ssize_t	ret;
-	char	*tmp;
-
-	ret = 1;
-	while (ret > 0 && !(*save != NULL && ft_strchr(*save, '\n')))
+	if (!buf->start)
+		return ;
+	i = 0;
+	while (i < len)
 	{
-		ret = read(fd, buf, BUFFER_SIZE);
-		if (ret <= 0)
-			break ;
-		buf[ret] = '\0';
-		if (*save == NULL)
-			tmp = ft_strdup(buf);
-		else
-			tmp = ft_strjoin(*save, buf);
-		free(*save);
-		*save = tmp;
-		if (*save == NULL)
-			return (READ_ERROR);
+		buf->data[i] = buf->data[buf->start + i];
+		i++;
 	}
-	return ((int)ret);
+	buf->start = 0;
+	buf->end = len;
 }
 
-static int	appendline_freesave(char **save, char **line)
+static int	find_line(int fd, t_gnl_buffer *buf, size_t *len)
+{
+	ssize_t	n;
+
+	*len = 0;
+	while (1)
+	{
+		while (buf->start + *len < buf->end)
+		{
+			if (buf->data[buf->start + *len] == '\n')
+				return (READ);
+			(*len)++;
+		}
+		compact(buf, *len);
+		if (!gnl_reserve(buf, BUFFER_SIZE))
+			return (READ_ERROR);
+		n = read(fd, buf->data + buf->end, (size_t)BUFFER_SIZE);
+		if (n <= 0)
+			return ((int)n);
+		buf->end += n;
+	}
+}
+
+static int	next_line(int fd, t_gnl_buffer *buf, char **line)
 {
 	size_t	len;
-	int		is_newline;
-	char	*tmp;
+	size_t	i;
+	int		status;
 
-	len = 0;
-	while ((*save)[len] != '\n' && (*save)[len] != '\0')
-		len++;
-	is_newline = ((*save)[len] == '\n');
-	*line = ft_substr(*save, 0, len);
-	tmp = NULL;
-	if (is_newline)
-		tmp = ft_strdup(&((*save)[len + 1]));
-	free(*save);
-	*save = tmp;
-	if (*line == NULL || (is_newline && tmp == NULL))
-		return (free_all(save, line));
-	if (is_newline)
-		return (READ);
-	return (READ_EOF);
+	status = find_line(fd, buf, &len);
+	if (status != READ_ERROR)
+		*line = malloc(len + 1);
+	if (!*line)
+		status = READ_ERROR;
+	else
+	{
+		i = 0;
+		while (i < len)
+			(*line)[i++] = buf->data[buf->start++];
+		(*line)[len] = '\0';
+		if (status == READ)
+			buf->start++;
+	}
+	if (status != READ || buf->start == buf->end)
+	{
+		free(buf->data);
+		*buf = (t_gnl_buffer){0};
+	}
+	return (status);
 }
 
 int	get_next_line(const int fd, char **line)
 {
-	int				ret;
-	static char		*save[MAX_FD];
-	char			*buf;
+	static t_gnl_buffer	buffer[MAX_FD];
 
-	if (fd < 0 || fd >= MAX_FD || line == NULL || BUFFER_SIZE <= 0)
+	if (!line)
 		return (READ_ERROR);
 	*line = NULL;
-	if (!ft_malloc_p((void **)&buf, (size_t)BUFFER_SIZE + 1))
+	if (fd < 0 || fd >= MAX_FD || BUFFER_SIZE <= 0)
 		return (READ_ERROR);
-	ret = read_to_save(fd, &save[fd], buf);
-	free(buf);
-	if (ret < 0)
-		return (free_all(&save[fd], line));
-	if (save[fd] == NULL)
-	{
-		*line = ft_strdup("");
-		if (*line == NULL)
-			return (READ_ERROR);
-		return (READ_EOF);
-	}
-	return (appendline_freesave(&save[fd], line));
+	return (next_line(fd, &buffer[fd], line));
 }

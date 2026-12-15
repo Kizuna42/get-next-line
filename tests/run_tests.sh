@@ -53,6 +53,10 @@ for bs in 1 2 5 42 4096 10000000; do
 		if ! cc $CFLAGS -D BUFFER_SIZE=$bs test_gnl.c $src -o "$bin"; then
 			echo "FAIL: build $variant BUFFER_SIZE=$bs"; fail=1; continue
 		fi
+		if [ "$bs" = 1 ] || [ "$bs" = 10000000 ]; then
+			check "$variant BUFFER_SIZE=$bs mixed lengths" "mixed lengths passed" \
+				python3 stress.py "$bin" "$OUT/input"
+		fi
 		vg=$VALGRIND
 		[ "$bs" = 10000000 ] && vg=""
 		for f in files/*.txt; do
@@ -69,6 +73,21 @@ for bs in 1 2 5 42 4096 10000000; do
 		fi
 	done
 done
+
+printf 'one\ntwo' > "$OUT/left"
+printf 'other\n' > "$OUT/right"
+if cc -Wall -Wextra -Werror "$ROOT/main_bonus.c" "$ROOT/get_next_line_bonus.c" \
+	"$ROOT/get_next_line_utils_bonus.c" -o "$OUT/demo"; then
+	check "bonus demo" "$(printf '1|1|one\n2|1|other\n1|0|two\n2|0|')" \
+		"$OUT/demo" "$OUT/left" "$OUT/right"
+	if "$OUT/demo" >/dev/null 2>&1 || "$OUT/demo" "$OUT/left" "$OUT/missing" >/dev/null 2>&1; then
+		echo "FAIL: missing arguments or file accepted"
+		fail=1
+	fi
+else
+	echo "FAIL: demo build"
+	fail=1
+fi
 
 if [ $fail -ne 0 ]; then
 	echo "Some tests FAILED"; exit 1
