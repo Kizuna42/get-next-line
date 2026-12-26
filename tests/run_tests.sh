@@ -22,7 +22,7 @@ import sys
 out = Path(sys.argv[1])
 for source in map(Path, sys.argv[2:]):
     parts = source.read_bytes().decode().split('\n')
-    with (out / (source.name + '.expected')).open('w', encoding='utf-8') as ref:
+    with (out / source.name).open('w', encoding='utf-8') as ref:
         for part in parts[:-1]:
             print('1|' + part, file=ref)
         print('0|' + parts[-1], file=ref)
@@ -63,9 +63,9 @@ for bs in 1 2 5 42 4096 10000000; do
 		vg=$VALGRIND
 		[ "$bs" = 10000000 ] && vg=""
 		for f in files/*.txt; do
-			check "$variant BUFFER_SIZE=$bs ${f##*/}" "$(<"$OUT/${f##*/}.expected")" $vg "$bin" "$f"
+			check "$variant BUFFER_SIZE=$bs ${f##*/}" "$(<"$OUT/${f##*/}")" $vg "$bin" "$f"
 		done
-		check "$variant BUFFER_SIZE=$bs stdin" "$(<"$OUT/trailing_nl.txt.expected")" \
+		check "$variant BUFFER_SIZE=$bs stdin" "$(<"$OUT/trailing_nl.txt")" \
 			sh -c "$vg $bin /dev/stdin < files/trailing_nl.txt"
 		check "$variant BUFFER_SIZE=$bs errors" \
 			"$(printf 'neg_fd=-1\nbad_fd=-1\nnull_line=-1\nclosed_pipe=0')" $vg "$bin" --errors
