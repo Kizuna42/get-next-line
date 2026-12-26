@@ -2,9 +2,9 @@
 # Build get_next_line (mandatory and bonus) with several BUFFER_SIZE values
 # and compare the output against an independent reference implementation.
 set -u
-cd "$(dirname "$0")"
+cd "$(dirname "$0")" || exit 1
 ROOT=..
-OUT=$(mktemp -d)
+OUT=$(mktemp -d) || exit 1
 trap 'rm -rf "$OUT"' EXIT
 CFLAGS="-Wall -Wextra -Werror -I$ROOT"
 VALGRIND=""
@@ -14,16 +14,19 @@ fi
 fail=0
 
 # Reference: "1|line" for each line ending in \n, then "0|rest" at EOF.
-expected() {
-	python3 - "$1" <<'PY'
+# Each input has the same expected lines for every buffer size and variant.
+python3 - "$OUT" files/*.txt <<'PY' || exit 1
+from pathlib import Path
 import sys
-data = open(sys.argv[1], 'rb').read().decode()
-parts = data.split('\n')
-for p in parts[:-1]:
-    print('1|' + p)
-print('0|' + parts[-1])
+
+out = Path(sys.argv[1])
+for source in map(Path, sys.argv[2:]):
+    parts = source.read_bytes().decode().split('\n')
+    with (out / source.name).open('w', encoding='utf-8') as ref:
+        for part in parts[:-1]:
+            print('1|' + part, file=ref)
+        print('0|' + parts[-1], file=ref)
 PY
-}
 
 check() {
 	local name=$1; shift
@@ -60,9 +63,9 @@ for bs in 1 2 5 42 4096 10000000; do
 		vg=$VALGRIND
 		[ "$bs" = 10000000 ] && vg=""
 		for f in files/*.txt; do
-			check "$variant BUFFER_SIZE=$bs $(basename "$f")" "$(expected "$f")" $vg "$bin" "$f"
+			check "$variant BUFFER_SIZE=$bs ${f##*/}" "$(<"$OUT/${f##*/}")" $vg "$bin" "$f"
 		done
-		check "$variant BUFFER_SIZE=$bs stdin" "$(expected files/trailing_nl.txt)" \
+		check "$variant BUFFER_SIZE=$bs stdin" "$(<"$OUT/trailing_nl.txt")" \
 			sh -c "$vg $bin /dev/stdin < files/trailing_nl.txt"
 		check "$variant BUFFER_SIZE=$bs errors" \
 			"$(printf 'neg_fd=-1\nbad_fd=-1\nnull_line=-1\nclosed_pipe=0')" $vg "$bin" --errors
